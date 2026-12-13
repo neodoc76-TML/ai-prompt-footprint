@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt footprint calculator</title>
+<meta name="claude:search" content="An interactive calculator where you type a prompt into an AI chat box and see it split into tokens, how much of the model's context window it fills, and an estimate of the electricity and water needed to answer it. Choose a model, response length and data center, then scale the result up to millions of users. Blue infographic style with lightbulb and water-drop gauges, model comparison bars and a cited methodology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f9,#0a1430);--panel:light-dark(#fff,#111d42);--ink:light-dark(#0f1a3d,#e8edfb);--mute:light-dark(#55618a,#9fb0dd);
+--line:light-dark(#d9e0ee,#233163);--navy:light-dark(#152a6e,#8fb0ff);--blue:#1662d9;--sky:light-dark(#5b9cf0,#6aa8ff);--pale:light-dark(#c9dcf8,#24407e);
+--water:light-dark(#0b8fc4,#41c3f2);--hot:#f2b705;--warn:#e0115f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+h1{font:700 clamp(32px,5vw,52px)/1.05 "Source Serif 4",Georgia,serif}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;color:var(--navy)}
+h3{font-size:18px;font-weight:700}
+a{color:var(--blue)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--blue);color:#fff;padding-block:clamp(24px,3vw,40px)}
+header p{max-width:62ch;margin:12px 0 0;font-size:17px;color:#e3edff}
+.sub{color:var(--mute);margin:6px 0 18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2vw,24px)}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+textarea,select,input[type=number]{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;width:100%}
+textarea{min-height:150px;resize:vertical}
+select{min-height:44px}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+.row>div{flex:1 1 180px}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:44px}
+.val{font-weight:700;color:var(--navy)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+button{font:600 14px Inter,sans-serif;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.toks{margin-top:14px;max-height:220px;overflow:auto;padding:10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font:14px/1.9 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.toks span{border-radius:3px;padding:1px 0}
+.t0{background:light-dark(#d6e6ff,#1d3a78)}.t1{background:light-dark(#d3f2ee,#114a4a)}.t2{background:light-dark(#ffe9c2,#5a4310)}.t3{background:light-dark(#f6d9e6,#5a1d3a)}.t4{background:light-dark(#e3dcfb,#3a2c72)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
+.meta b{color:var(--ink)}
+.gauge{height:14px;border-radius:7px;background:var(--pale);overflow:hidden;display:flex;margin:8px 0 6px}
+.gauge i{display:block;height:100%}
+.gp{background:var(--navy)}.gr{background:var(--sky)}.gt{background:var(--hot)}.gh{background:var(--water)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.warn{color:var(--warn);font-weight:600;font-size:14px;margin:4px 0 0}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fig{text-align:center;padding:10px 6px;border-radius:12px;background:var(--bg)}
+.fig svg{height:120px;width:auto;display:block;margin:0 auto 6px}
+.num{font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.05;color:var(--navy);font-variant-numeric:tabular-nums}
+.num small{font-size:15px;font-weight:600;margin-left:3px}
+.eq{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.eq li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:6px;font-size:15px}
+.eq b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.check{display:flex;gap:10px;align-items:center;font-size:14px;margin-top:10px;font-weight:500}
+.check input{width:20px;height:20px;accent-color:var(--blue)}
+.bars{display:grid;gap:7px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:22px;background:var(--pale);border-radius:4px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--sky);border-radius:4px}
+.bar.me .tr i{background:var(--navy)}
+.bar.me{font-weight:700}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 84px}.bar .tr{grid-column:1/-1;grid-row:2}}
+.scale{background:var(--navy);color:#fff}
+:root .scale{--navy2:#152a6e}
+.scale h2{color:#fff}.scale .sub{color:#c8d6ff}
+.scale button{background:transparent;color:#fff;border-color:#5f78c7}
+.scale button.on{background:#fff;color:#152a6e}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpis div{border-top:3px solid #5b9cf0;padding-top:10px}
+.kpis b{display:block;font-size:clamp(26px,3.4vw,38px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpis span{font-size:14px;color:#c8d6ff}
+.co{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:800px){.co{grid-template-columns:minmax(0,1fr)}}
+.src{columns:2 320px;column-gap:32px;font-size:14px;padding-left:18px}
+.src li{margin-bottom:8px;break-inside:avoid}
+.method p,.method li{max-width:75ch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:no-preference){.bar .tr i,.gauge i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>What does your prompt cost the planet?</h1>
+<p>Type anything below. Watch it split into tokens, fill the model's context window, and turn into an estimate of the electricity and water a data center spends answering it.</p>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap grid">
+<div class="card">
+<label for="prompt">Your prompt</label>
+<textarea id="prompt" spellcheck="false">Summarize the main causes of the 2008 financial crisis in five bullet points, then explain which regulatory changes since then have done the most to prevent a repeat. Keep it under 400 words.</textarea>
+<div class="btns" id="presets"></div>
+<div class="toks" id="toks" aria-label="Your prompt split into tokens"></div>
+<div class="meta"><span><b id="nTok">0</b> tokens</span><span><b id="nChar">0</b> characters</span><span><b id="cpt">0</b> characters per token</span><span id="tokSrc">Tokenizer loading…</span></div>
+
+<div class="row" style="margin-top:18px">
+<div><label for="model">Model</label><select id="model"></select></div>
+<div><label for="dc">Data center operator</label><select id="dc"></select></div>
+</div>
+<div class="row" style="margin-top:14px">
+<div><label for="out">Expected reply length: <span class="val" id="outV"></span></label><input type="range" id="out" min="50" max="8000" step="50" value="500"></div>
+<div><label for="turns">Conversation turns: <span class="val" id="turnsV"></span></label><input type="range" id="turns" min="1" max="30" step="1" value="1"></div>
+</div>
+
+<h3 style="margin-top:18px">Context window</h3>
+<div class="gauge" id="gauge" role="img" aria-label="Context window use"><i class="gp" id="gP"></i><i class="gh" id="gH"></i><i class="gr" id="gR"></i><i class="gt" id="gT"></i></div>
+<div class="legend"><span><i class="gp"></i>Your prompt</span><span><i class="gh"></i>Earlier turns</span><span><i class="gr"></i>Reply</span><span><i class="gt"></i>Hidden reasoning</span></div>
+<p class="meta" style="margin-top:6px"><span><b id="ctxUsed">0</b> of <b id="ctxMax">0</b> tokens (<b id="ctxPct">0%</b>) in the final turn</span></p>
+<p class="warn" id="ctxWarn" hidden></p>
+</div>
+
+<div class="card">
+<h2>This request’s footprint</h2>
+<p class="sub" id="what">One prompt, one reply</p>
+<div class="big">
+<div class="fig"><svg viewBox="0 0 100 130" aria-hidden="true"><g id="bulb"><path d="M50 8a36 36 0 0 0-21 65c5 4 7 9 7 15v4h28v-4c0-6 2-11 7-15A36 36 0 0 0 50 8z" fill="var(--navy)"/><rect x="36" y="98" width="28" height="6" rx="3" fill="var(--navy)"/><rect x="38" y="108" width="24" height="6" rx="3" fill="var(--navy)"/><rect x="43" y="118" width="14" height="5" rx="2.5" fill="var(--navy)"/><path d="M35 40a17 17 0 0 1 12-15" stroke="#fff" stroke-opacity=".5" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<div class="num" id="eNum">0</div><div class="note" style="margin:2px 0 0">electricity</div></div>
+<div class="fig"><svg viewBox="0 0 100 130" aria-hidden="true"><g id="drop"><path d="M50 6C38 30 16 52 16 82a34 34 0 0 0 68 0C84 52 62 30 50 6z" fill="var(--water)"/><path d="M32 82a18 18 0 0 0 10 16" stroke="#fff" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+<div class="num" id="wNum">0</div><div class="note" style="margin:2px 0 0">water</div></div>
+</div>
+<label class="check"><input type="checkbox" id="offsite"> Include water used by power plants to make the electricity</label>
+<ul class="eq" id="eq"></ul>
+<p class="note" id="tokNote"></p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap card">
+<h2>Same request, different model</h2>
+<p class="sub">Electricity for your current prompt, reply length and turns, if each model answered it. Reasoning models think in hidden tokens before replying.</p>
+<div class="bars" id="cmp"></div>
+</div></section>
+
+<section class="band scale"><div class="wrap">
+<h2>Now multiply it</h2>
+<p class="sub">ChatGPT alone handled about 2.5 billion prompts a day in mid-2025 (OpenAI, via Axios). Pick how many times this request runs each day, for a year.</p>
+<div class="btns" id="scaleBtns"></div>
+<div class="kpis">
+<div><b id="kE">0</b><span>electricity per year</span></div>
+<div><b id="kH">0</b><span>U.S. homes powered for a year (10,791 kWh each, EIA)</span></div>
+<div><b id="kW">0</b><span>water per year</span></div>
+<div><b id="kP">0</b><span>Olympic pools (2,500 m³ each)</span></div>
+</div>
+<p class="note" style="color:#c8d6ff" id="kG"></p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The big picture: whole-company use</h2>
+<p class="sub">Latest annual reports, from the slide “AI’s Hidden Cost: Power and Water” (2026 update). These include all operations, not only AI.</p>
+<div class="co">
+<div class="card"><h3>Electricity, GWh per year</h3><div class="bars" id="coE"></div></div>
+<div class="card"><h3>Water consumed, million m³ per year</h3><div class="bars" id="coW"></div></div>
+</div>
+<div class="card" style="margin-top:24px"><h3>Water per unit of electricity, implied by those reports</h3>
+<p class="note" style="margin-top:4px">Dividing each company’s water by its electricity gives the liters-per-kWh rate this calculator uses for that operator. Google’s 0.95 L/kWh predicts 0.23 mL for a 0.24 Wh prompt; Google measured 0.26 mL, a close match.</p>
+<div class="bars" id="coR"></div></div>
+</div></section>
+
+<section class="band method" style="padding-top:0"><div class="wrap card">
+<h2>How the estimate works</h2>
+<p><b>Electricity</b> = (input tokens × input rate + output tokens × output rate) per model class, measured at the wall, so cooling and other data-center overhead (PUE) is included. Processing an input token costs roughly a tenth of generating an output token, because input is read in parallel while output is produced one token at a time. Rates are calibrated so a typical 400-in / 400-out chat lands near published per-prompt measurements:</p>
+<div class="scroll"><table>
+<thead><tr><th>Model class</th><th>Wh per 1,000 output tokens</th><th>Typical chat (400 in, 400 out)</th><th>Anchors</th></tr></thead>
+<tbody id="classTbl"></tbody></table></div>
+<p><b>Conversation turns.</b> Chat models re-read the whole conversation each turn, so turn 5 processes your prompt plus four earlier exchanges. Long chats cost more than the sum of their prompts.</p>
+<p><b>Water</b> = electricity × the operator’s water rate (liters per kWh). On-site rates come from the company reports on the slide; the U.S. average is from Lawrence Berkeley National Lab. The optional off-site rate adds about 3.1 L/kWh for water evaporated at power plants generating that electricity (U.S. average used by Li et al.).</p>
+<p><b>Tokens</b> are counted with OpenAI’s o200k tokenizer (GPT-4o, GPT-5, o-series). Claude, Gemini, Llama and DeepSeek use their own vocabularies, so their counts usually differ by about 10–20%. If the tokenizer can’t load, the page falls back to an approximation of about 4 characters per token.</p>
+<p><b>Limits.</b> Providers don’t publish per-model energy for most models, hardware and batch sizes vary, and results here are order-of-magnitude estimates. Training, chip manufacturing and building data centers are not included; they add substantially to AI’s total footprint.</p>
+<h3 style="margin-top:22px">Sources</h3>
+<ol class="src">
+<li>Elsworth et al., Google (2025). <a href="https://arxiv.org/abs/2508.15734">Measuring the environmental impact of delivering AI at Google scale</a>. Median Gemini text prompt: 0.24 Wh, 0.26 mL water.</li>
+<li>Jegham et al. (2025). <a href="https://arxiv.org/abs/2505.09598">How hungry is AI? Benchmarking energy, water, and carbon footprint of LLM inference</a>.</li>
+<li>Li, Yang, Islam &amp; Ren (2025). <a href="https://arxiv.org/abs/2304.03271">Making AI less “thirsty”: uncovering and addressing the secret water footprint of AI models</a>. Communications of the ACM.</li>
+<li>Luccioni, Jernite &amp; Strubell (2024). <a href="https://arxiv.org/abs/2311.16863">Power hungry processing: watts driving the cost of AI deployment?</a> ACM FAccT.</li>
+<li>Patterson et al. (2021). <a href="https://arxiv.org/abs/2104.10350">Carbon emissions and large neural network training</a>.</li>
+<li>de Vries (2023). <a href="https://doi.org/10.1016/j.joule.2023.09.004">The growing energy footprint of artificial intelligence</a>. Joule.</li>
+<li>You, Epoch AI (2025). <a href="https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use">How much energy does ChatGPT use?</a> About 0.3 Wh per GPT-4o query.</li>
+<li>Altman (2025). <a href="https://blog.samaltman.com/the-gentle-singularity">The gentle singularity</a>. Average ChatGPT query: 0.34 Wh, about 0.32 mL water.</li>
+<li>Mistral AI (2025). <a href="https://mistral.ai/news/our-contribution-to-a-global-environmental-standard-for-ai">Life-cycle analysis of Mistral Large 2</a>.</li>
+<li>O’Donnell &amp; Crownhart (2025). <a href="https://www.technologyreview.com/2025/05/20/1116327/ai-energy-usage-climate-footprint-big-tech/">We did the math on AI’s energy footprint</a>. MIT Technology Review.</li>
+<li>Shehabi et al., Lawrence Berkeley National Laboratory (2024). <a href="https://eta.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report">United States data center energy usage report</a>.</li>
+<li>International Energy Agency (2025). <a href="https://www.iea.org/reports/energy-and-ai">Energy and AI</a>.</li>
+<li>Company reports, as listed on the slide: Google 2026 Environmental Report; Microsoft 2026 Environmental Data Fact Sheet; Meta 2025 Environmental Data Index; Apple Environmental Progress Report; NVIDIA FY2026 Sustainability Report. U.S. household electricity: EIA.</li>
+</ol>
+</div></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// Wh per 1,000 output tokens; input ≈ 10% of that per token. reason = hidden reasoning tokens as a multiple of the visible reply.
+const CLS={
+ small:{n:'Small / fast',r:0.2,a:'Gemini median prompt 0.24 Wh (Google 2025); Luccioni 2024'},
+ mid:{n:'Mid-size frontier',r:0.8,a:'GPT-4o ≈ 0.3 Wh (Epoch AI); ChatGPT avg 0.34 Wh (Altman)'},
+ large:{n:'Largest dense',r:2.0,a:'Jegham 2025; Llama 3.1 405B (MIT Tech Review 2025)'},
+ reason:{n:'Reasoning',r:2.0,a:'o3, DeepSeek-R1 long prompts 20–40 Wh (Jegham 2025)'}
+};
+const M=[
+ ['GPT-4o mini','small',128000,0,'ms'],
+ ['GPT-4o','mid',128000,0,'ms'],
+ ['GPT-5 (thinking)','reason',400000,3,'ms'],
+ ['o3','reason',200000,4,'ms'],
+ ['Claude Haiku 4.5','small',200000,0,'us'],
+ ['Claude Sonnet 4.5','mid',200000,0,'us'],
+ ['Claude Opus 4.1','large',200000,0,'us'],
+ ['Gemini 2.5 Flash','small',1048576,0,'g'],
+ ['Gemini 2.5 Pro','reason',1048576,2,'g'],
+ ['Llama 3.1 8B','small',128000,0,'meta'],
+ ['Llama 3.1 405B','large',128000,0,'meta'],
+ ['DeepSeek-R1','reason',128000,4,'us']
+].map(([n,c,ctx,rs,dc])=>({n,c,ctx,rs,dc}));
+const DC={
+ g:{n:'Google',w:41.3e6/43.6e9*1000},
+ ms:{n:'Microsoft',w:8.2e6/37.0e9*1000},
+ meta:{n:'Meta',w:3.1e6/18.4e9*1000},
+ us:{n:'U.S. data-center average',w:0.36}
+};
+const OFF=3.1;
+const CO=[['Google',43600,41.3],['Microsoft',37000,8.2],['Meta',18400,3.1],['Apple',3780,6.8],['Nvidia',1050,0.11]];
+const PRE=[
+ ['Short question','What is the capital of Australia?',60],
+ ['Email draft','Write a polite email to my landlord asking to fix the leaking kitchen faucet before Friday, and mention I am available Tuesday or Wednesday afternoon.',250],
+ ['Essay','Write a 1,500-word essay on how industrial-scale data centers affect local water supplies, with examples from Arizona, Ireland and Chile.',2200],
+ ['Long document',('Here is a 40-page contract I need reviewed. '+'The tenant agrees to maintain the premises in good repair and to return them at the end of the term in the same condition, reasonable wear and tear excepted. ').repeat(220)+'\n\nList every clause that creates a financial obligation for the tenant.',800]
+];
+const SC=[1,1000,1e6,1e8,2.5e9];
+let tokFn=null,sIdx=2,last={};
+
+const fmt=(x,d=2)=>x>=100?Math.round(x).toLocaleString():x>=10?x.toFixed(1):x.toPrecision(d);
+const fE=wh=>wh<0.1?fmt(wh*1000)+'<small>mWh</small>':wh<1e3?fmt(wh)+'<small>Wh</small>':wh<1e6?fmt(wh/1e3)+'<small>kWh</small>':wh<1e9?fmt(wh/1e6)+'<small>MWh</small>':wh<1e12?fmt(wh/1e9)+'<small>GWh</small>':fmt(wh/1e12)+'<small>TWh</small>';
+const fW=ml=>ml<1000?fmt(ml)+'<small>mL</small>':ml<1e6?fmt(ml/1000)+'<small>L</small>':fmt(ml/1e6)+'<small>m³</small>';
+const plain=s=>s.replace(/<small>/g,' ').replace(/<\/small>/g,'');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function approx(t){
+ const out=[];
+ for(const p of t.match(/'(?:s|t|re|ve|m|ll|d)|\s?\p{L}+|\s?\p{N}{1,3}|\s?[^\s\p{L}\p{N}]+|\s+/gu)||[]){
+  if(p.length<=6){out.push(p);continue}
+  for(let i=0;i<p.length;i+=4)out.push(p.slice(i,i+4));
+ }
+ return out;
+}
+function tokenize(t){
+ if(!tokFn)return approx(t);
+ try{const ids=tokFn.encode(t);return ids.map(id=>tokFn.decode([id]))}catch(e){return approx(t)}
+}
+
+function energy(m,inTok,outTok,turns){
+ const r=CLS[m.c].r/1000,gen=outTok*(1+m.rs);
+ let inSum=0;
+ for(let i=0;i<turns;i++)inSum+=inTok+i*(inTok+outTok);
+ return{wh:inSum*r*0.1+gen*turns*r,inSum,gen,final:inTok+(turns-1)*(inTok+outTok)+gen};
+}
+
+function render(){
+ const text=$('prompt').value,toks=tokenize(text),n=toks.length;
+ const shown=toks.slice(0,1500);
+ $('toks').innerHTML=shown.map((s,i)=>`<span class="t${i%5}">${esc(s)}</span>`).join('')+(n>1500?`<span>… ${(n-1500).toLocaleString()} more tokens</span>`:'');
+ $('nTok').textContent=n.toLocaleString();$('nChar').textContent=text.length.toLocaleString();
+ $('cpt').textContent=n?(text.length/n).toFixed(1):'0';
+ const m=M[$('model').value],dc=DC[$('dc').value],out=+$('out').value,turns=+$('turns').value;
+ $('outV').textContent=out.toLocaleString()+' tokens (≈'+Math.round(out*0.75).toLocaleString()+' words)';
+ $('turnsV').textContent=turns;
+ const e=energy(m,n,out,turns);
+ // context gauge for final turn
+ const hist=(turns-1)*(n+out),reasonT=out*m.rs,tot=n+hist+out+reasonT,cap=Math.max(m.ctx,tot);
+ [['gP',n],['gH',hist],['gR',out],['gT',reasonT]].forEach(([id,v])=>$(id).style.width=(v/cap*100)+'%');
+ $('ctxUsed').textContent=tot.toLocaleString();$('ctxMax').textContent=m.ctx.toLocaleString();
+ $('ctxPct').textContent=(tot/m.ctx*100).toFixed(tot/m.ctx<0.01?2:1)+'%';
+ const w=$('ctxWarn');w.hidden=tot<=m.ctx;
+ w.textContent=`Over the limit by ${(tot-m.ctx).toLocaleString()} tokens: ${m.n} would truncate or refuse this conversation.`;
+ const wr=dc.w+($('offsite').checked?OFF:0),ml=e.wh*wr; // Wh * L/kWh = mL
+ $('eNum').innerHTML=fE(e.wh);$('wNum').innerHTML=fW(ml);
+ const sz=v=>Math.max(.18,Math.min(1,.18+.2*Math.log10(1+v)));
+ $('bulb').setAttribute('transform',`translate(50 130) scale(${sz(e.wh/0.24*2)}) translate(-50 -130)`);
+ $('drop').setAttribute('transform',`translate(50 130) scale(${sz(ml/0.26*2)}) translate(-50 -130)`);
+ $('what').textContent=`${m.n} · ${turns===1?'one prompt, one reply':turns+'-turn conversation'} · runs on ${dc.n} (${wr.toFixed(2)} L/kWh)`;
+ const eq=[
+  ['Median Gemini text prompts (0.24 Wh)',e.wh/0.24],
+  ['Seconds of a 100 W TV',e.wh/100*3600],
+  ['Minutes of a 10 W LED bulb',e.wh/10*60],
+  ['Smartphone full charges (~15 Wh)',e.wh/15],
+  ['Drops of water (0.05 mL)',ml/0.05],
+  ['Teaspoons of water (4.9 mL)',ml/4.93]
+ ];
+ $('eq').innerHTML=eq.map(([k,v])=>`<li><span>${k}</span><b>${v<0.01?v.toExponential(1):fmt(v)}</b></li>`).join('');
+ $('tokNote').textContent=`Processed ${e.inSum.toLocaleString()} input tokens and generated ${(e.gen*turns).toLocaleString()} output tokens${m.rs?` (including about ${(out*m.rs*turns).toLocaleString()} hidden reasoning tokens)`:''}. Estimates, not measurements.`;
+ // comparison
+ const all=M.map((x,i)=>({x,i,wh:energy(x,n,out,turns).wh})),mx=Math.max(...all.map(a=>a.wh));
+ $('cmp').innerHTML=all.sort((a,b)=>a.wh-b.wh).map(a=>`<div class="bar${a.i==$('model').value?' me':''}"><span>${a.x.n}</span><div class="tr"><i style="width:${a.wh/mx*100}%"></i></div><span>${plain(fE(a.wh))}</span></div>`).join('');
+ last={wh:e.wh,ml};scale();
+}
+function scale(){
+ const k=SC[sIdx]*365,wh=last.wh*k,ml=last.ml*k,kwh=wh/1000,m3=ml/1e6;
+ $('kE').textContent=plain(fE(wh));$('kW').textContent=plain(fW(ml));
+ $('kH').textContent=fmt(kwh/10791);$('kP').textContent=fmt(m3/2500);
+ $('kG').textContent=`That is ${(wh/43.6e12*100).toPrecision(2)}% of Google’s total 2025 electricity use (43.6 TWh) and ${(m3/41.3e6*100).toPrecision(2)}% of its water (41.3 million m³).`;
+ [...$('scaleBtns').children].forEach((b,i)=>b.classList.toggle('on',i===sIdx));
+}
+
+$('model').innerHTML=M.map((m,i)=>`<option value="${i}">${m.n} · ${CLS[m.c].n.toLowerCase()} · ${m.ctx>=1e6?'1M':m.ctx/1000+'k'} context</option>`).join('');
+$('dc').innerHTML=Object.entries(DC).map(([k,d])=>`<option value="${k}">${d.n} (${d.w.toFixed(2)} L/kWh)</option>`).join('');
+$('model').value=5;$('dc').value=M[5].dc;
+$('presets').innerHTML=PRE.map((p,i)=>`<button type="button" data-i="${i}">${p[0]}</button>`).join('');
+$('scaleBtns').innerHTML=SC.map(s=>`<button type="button">${s===1?'Once a day':s>=1e9?(s/1e9)+' billion a day':s>=1e6?(s/1e6)+' million a day':s.toLocaleString()+' a day'}</button>`).join('');
+$('classTbl').innerHTML=Object.values(CLS).map(c=>`<tr><td>${c.n}</td><td>${c.r}</td><td>${(400*c.r/1000*0.1+400*c.r/1000*(c.n==='Reasoning'?4:1)).toFixed(2)} Wh${c.n==='Reasoning'?' (with 3× hidden reasoning)':''}</td><td>${c.a}</td></tr>`).join('');
+const cb=(id,rows,f)=>{const mx=Math.max(...rows.map(f));$(id).innerHTML=rows.map(r=>`<div class="bar"><span>${r[0]}</span><div class="tr"><i style="width:${f(r)/mx*100}%"></i></div><span>${f(r).toLocaleString(undefined,{maximumFractionDigits:2})}</span></div>`).join('')};
+cb('coE',CO,r=>r[1]);cb('coW',CO,r=>r[2]);cb('coR',CO,r=>+(r[2]*1e6/(r[1]*1e6)).toFixed(2));
+
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.i];$('prompt').value=p[1];$('out').value=p[2];render()});
+$('scaleBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sIdx=[...b.parentNode.children].indexOf(b);scale()});
+$('model').addEventListener('change',()=>{$('dc').value=M[$('model').value].dc;render()});
+let tm;$('prompt').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(render,120)});
+['dc','out','turns','offsite'].forEach(id=>$(id).addEventListener('input',render));
+render();
+
+const s=document.createElement('script');
+s.src='https://cdn.jsdelivr.net/npm/gpt-tokenizer@2.9.0/dist/o200k_base.js';
+s.onload=()=>{tokFn=window.GPTTokenizer_o200k_base;$('tokSrc').textContent=tokFn?'Real tokenizer: OpenAI o200k':'Approximate tokenizer';render()};
+s.onerror=()=>{$('tokSrc').textContent='Approximate tokenizer (≈4 characters per token)'};
+document.body.appendChild(s);
+}
+</script>
+</body>
+</html>
